@@ -2,7 +2,7 @@ using System.Reflection;
 using IHttpClientFactorySample.Endpoints;
 using IHttpClientFactorySample.Extensions;
 using IHttpClientFactorySample.Infrastructure.Configurations;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -7,51 +7,41 @@ using Microsoft.Extensions.Options;
 
 namespace IHttpClientFactorySample.Infrastructure.Services;
 
-public class OpenWeatherMapService : IOpenWeatherMapService
+public class OpenWeatherMapService(HttpClient httpClient,
+    ILogger<OpenWeatherMapService> logger,
+    IOptions<OpenWeatherMapApiConfiguration> options) : IOpenWeatherMapService
 {
-    private readonly string _apiKey;
-    private readonly HttpClient _httpClient;
-    private readonly ILogger<OpenWeatherMapService> _logger;
+    private readonly string _apiKey = options.Value.ApiKey;
 
-    public OpenWeatherMapService(HttpClient httpClient,
-        ILogger<OpenWeatherMapService> logger,
-        IOptions<OpenWeatherMapApiConfiguration> options)
+    public async Task<Result<RootResponse>> GetCurrentWeatherByCityAsync(string city, string units, CancellationToken cancellationToken)
     {
-        _httpClient = httpClient;
-        _logger = logger;
-        _apiKey = options.Value.ApiKey;
-    }
+        logger.LogInformation("Getting weather for {City} ({Units})", city, units);
 
-    public async Task<Result<RootResponse>> GetCurrentWeatherByCityAsync(string city, string units)
-    {
-        _logger.LogInformation("Starting Executing: {ClassName}.{MethodName}, City: {City}, Units: {Units}",
-            typeof(OpenWeatherMapService).Name,
-            nameof(GetCurrentWeatherByCityAsync),
-            city,
-            units);
+        Dictionary<string, string?> queryParams = new()
+        {
+            ["q"] = city,
+            ["units"] = units,
+            ["appid"] = _apiKey
+        };
+
+        var url = QueryHelpers.AddQueryString("weather", queryParams);
+
         try
         {
-            Dictionary<string, string?> queryParams = new()
-            {
-                ["q"] = city,
-                ["units"] = units,
-                ["appid"] = _apiKey
-            };
 
-            var url = QueryHelpers.AddQueryString("weather", queryParams);
-
-            var response = await _httpClient.GetAsync(url);
+            var response = await httpClient.GetAsync(url, cancellationToken);
             response.EnsureSuccessStatusCode();
 
-            var data = await response.Content.ReadFromJsonAsync<RootResponse>();
+            var data = await response.Content.ReadFromJsonAsync<RootResponse>(cancellationToken);
+            
             return data != null
-                ? Result<RootResponse>.Success(data)
-                : Result<RootResponse>.Failure("Failed to deserialize response.");
+                ? data
+                : WeatherErrors.DeserializationFailure;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error while trying to fetch data from OpenWeatherMapAPI");
-            return Result<RootResponse>.Failure("An error occurred while fetching weather data.");
+            logger.LogError(ex, "Error while trying to fetch data from OpenWeatherMapAPI");
+            return WeatherErrors.FetchDataError;
         }
     }
 }

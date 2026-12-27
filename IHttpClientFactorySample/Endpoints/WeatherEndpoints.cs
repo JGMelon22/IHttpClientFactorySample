@@ -9,8 +9,7 @@ public static class WeatherEndpoints
     public static void MapWeatherRoutes(this IEndpointRouteBuilder app)
     {
         app.MapGet("/weatherforecast", GetWeather)
-            .WithName("GetCurrentWeatherInformation")
-            .WithOpenApi();
+            .WithName("GetCurrentWeatherInformation");
     }
 
     /// <summary>
@@ -85,8 +84,12 @@ public static class WeatherEndpoints
 
         if (result is null) return Results.NotFound($"Weather information for '{city}' not found.");
 
-        return result.IsSuccess
-            ? Results.Ok(result)
-            : Results.BadRequest(result);
+        return result switch
+        {
+            RootResponse response => Results.Ok(response),
+            Error { Code: ErrorCodes.WeatherDeserializationError } error => Results.BadRequest(error),
+            Error { Code: ErrorCodes.WeatherFetchError } error => Results.InternalServerError(error),
+            Error error => Results.Problem(error.Description)
+        };
     }
 }
